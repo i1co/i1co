@@ -179,6 +179,38 @@ jobs:
               'mProgressText.setText("Không thể tạo bản sao: " + msg);'
           )
 
+          # Reduce sensitive capabilities inherited from upstream components.
+          # Launcher3 notification access is not required for the core clone workflow.
+          launcher_manifest = Path("launcher/AndroidManifest-common.xml")
+          launcher_text = launcher_manifest.read_text(encoding="utf-8")
+          notification_service = re.compile(
+              r'        <service android:name="com\\.android\\.launcher3\\.notification\\.NotificationListener".*?</service>\\s*',
+              re.S
+          )
+          launcher_text, removed = notification_service.subn("", launcher_text, count=1)
+          if removed != 1:
+              raise SystemExit("Could not find the Launcher3 NotificationListener service block")
+          launcher_manifest.write_text(launcher_text, encoding="utf-8")
+
+          # SMS access is not needed by Multi Space itself. Removing these declarations
+          # may disable SMS-based features/automatic OTP handling inside virtual apps.
+          core_manifest = Path("virtual-core/src/main/AndroidManifest.xml")
+          core_text = core_manifest.read_text(encoding="utf-8")
+          sms_permissions = (
+              "READ_SMS", "RECEIVE_SMS", "SEND_SMS", "WRITE_SMS",
+              "RECEIVE_MMS", "RECEIVE_WAP_PUSH"
+          )
+          for permission in sms_permissions:
+              core_text, count = re.subn(
+                  rf'^\\s*<uses-permission android:name="android\\.permission\\.{permission}"\\s*/>\\s*\\n?',
+                  "", core_text, flags=re.M
+              )
+              if count > 1:
+                  raise SystemExit(f"Found duplicate SMS permission declaration: {permission}")
+          core_manifest.write_text(core_text, encoding="utf-8")
+
+          print("Sensitive notification and SMS permission declarations removed.")
+
           print("Multi Space customizations applied.")
           PY
 
