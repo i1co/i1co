@@ -143,6 +143,18 @@ jobs:
           </vector>
           ''', encoding="utf-8")
 
+          # Enforce the five-copy limit in the picker as well as in the installer.
+          list_fragment = "app/src/main/java/io/virtualapp/home/ListAppFragment.java"
+          replace_once(
+              list_fragment,
+              "                if (!NativeLibraryHelperCompat.isApk64(info.path)) {\n",
+              "                if (!mAdapter.isIndexSelected(position) && info.cloneCount >= 5) {\n"
+              '                    Toast.makeText(getContext(), "Ứng dụng này đã đạt giới hạn 5 bản sao.", Toast.LENGTH_SHORT).show();\n'
+              "                    return;\n"
+              "                }\n"
+              "                if (!NativeLibraryHelperCompat.isApk64(info.path)) {\n"
+          )
+
           # Limit each app to five isolated virtual installations (user spaces).
           installd = "app/src/main/java/io/virtualapp/sys/Installd.java"
           replace_once(
@@ -157,14 +169,6 @@ jobs:
               installd,
               'String nextUserName = "Space " + (nextUserId + 1);',
               'String nextUserName = "Bản sao " + (nextUserId + 1);'
-          )
-
-          # Show the total number of virtual copies, rather than one too many.
-          repo = "app/src/main/java/io/virtualapp/home/repo/AppRepository.java"
-          replace_once(
-              repo,
-              "info.cloneCount = installedAppInfo.getInstalledUsers().length;",
-              "info.cloneCount = Math.max(0, installedAppInfo.getInstalledUsers().length - 1);"
           )
 
           # Make the clone-cap error readable to the user.
