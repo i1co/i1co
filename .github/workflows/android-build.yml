@@ -81,17 +81,14 @@ jobs:
           # Restrict the clone picker to messaging and social apps requested for Multi Space.
           repo_file = Path("app/src/main/java/io/virtualapp/home/repo/AppRepository.java")
           repo_text = repo_file.read_text(encoding="utf-8")
-          helper = """    private static boolean isSupportedMessengerPackage(String packageName) {
-                return packageName != null && java.util.Set.of(
-                        "com.zing.zalo",
-                        "com.facebook.katana",
-                        "com.facebook.orca",
-                        "com.whatsapp",
-                        "org.telegram.messenger"
-                ).contains(packageName);
-            }
-
-"""
+          helper = (
+              "    private static boolean isSupportedMessengerPackage(String packageName) {\\n"
+              "        return packageName != null && java.util.Set.of(\\n"
+              '                "com.zing.zalo", "com.facebook.katana", "com.facebook.orca",\\n'
+              '                "com.whatsapp", "org.telegram.messenger"\\n'
+              "        ).contains(packageName);\\n"
+              "    }\\n\\n"
+          )
           if "isSupportedMessengerPackage" not in repo_text:
               repo_text = repo_text.replace(
                   "    private static boolean isSystemApplication(PackageInfo packageInfo) {",
@@ -99,19 +96,19 @@ jobs:
                   1
               )
           repo_text = repo_text.replace(
-              "            for (InstalledAppInfo info : infos) {\n",
-              "            for (InstalledAppInfo info : infos) {\n"
-              "                if (!isSupportedMessengerPackage(info.packageName)) {\n"
-              "                    continue;\n"
-              "                }\n",
+              "            for (InstalledAppInfo info : infos) {\\n",
+              "            for (InstalledAppInfo info : infos) {\\n"
+              "                if (!isSupportedMessengerPackage(info.packageName)) {\\n"
+              "                    continue;\\n"
+              "                }\\n",
               1
           )
           repo_text = repo_text.replace(
-              "        for (PackageInfo pkg : pkgList) {\n",
-              "        for (PackageInfo pkg : pkgList) {\n"
-              "            if (!isSupportedMessengerPackage(pkg.packageName)) {\n"
-              "                continue;\n"
-              "            }\n",
+              "        for (PackageInfo pkg : pkgList) {\\n",
+              "        for (PackageInfo pkg : pkgList) {\\n"
+              "            if (!isSupportedMessengerPackage(pkg.packageName)) {\\n"
+              "                continue;\\n"
+              "            }\\n",
               1
           )
           repo_file.write_text(repo_text, encoding="utf-8")
