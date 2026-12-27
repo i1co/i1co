@@ -115,6 +115,20 @@ jobs:
           )
           strings_path.write_text(strings, encoding="utf-8")
 
+          # Rename the embedded Launcher3 library resource so it cannot surface
+          # as a separately branded Launcher3 app in the merged APK resources.
+          launcher_strings = Path("launcher/res/values/strings.xml")
+          launcher_text = launcher_strings.read_text(encoding="utf-8")
+          launcher_text, renamed = re.subn(
+              r'<string name="app_name">Launcher3</string>',
+              '<string name="app_name">Multi Space</string>',
+              launcher_text,
+              count=1
+          )
+          if renamed != 1:
+              raise SystemExit("Could not rename embedded Launcher3 app_name resource")
+          launcher_strings.write_text(launcher_text, encoding="utf-8")
+
           # Use the I1 navy-blue identity and a clean, original app mark.
           colors = Path("app/src/main/res/values/colors.xml")
           color_text = colors.read_text(encoding="utf-8")
@@ -223,6 +237,18 @@ jobs:
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           chmod +x ./gradlew
           ./gradlew --no-daemon app:assembleDebug
+
+      - name: Verify APK package identity and launcher label
+        working-directory: upstream
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/multispace-badging.txt
+          grep -q "package: name='com.i1co.multispace'" /tmp/multispace-badging.txt
+          grep -q "application-label:'Multi Space'" /tmp/multispace-badging.txt
+          if grep -q "application-label:'Launcher3'" /tmp/multispace-badging.txt; then
+            echo "Unexpected Launcher3 app label remains in APK"
+            exit 1
+          fi
 
       - name: Upload Multi Space APK
         uses: actions/upload-artifact@v4
