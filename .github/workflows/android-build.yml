@@ -60,6 +60,43 @@ jobs:
               'applicationId = "com.i1co.multispace"'
           )
 
+          # Android 17/API 37 native DCL restrictions are not required for this
+          # compatibility build. Keep compileSdk current, but target API 35.
+          gradle_file = Path("app/build.gradle.kts")
+          gradle_text = gradle_file.read_text(encoding="utf-8")
+          gradle_text, target_count = re.subn(
+              r'(targetSdk\s*=\s*)37\b',
+              r'\g<1>35',
+              gradle_text,
+              count=1
+          )
+          if target_count != 1:
+              raise SystemExit("Could not safely set targetSdk to 35")
+          gradle_file.write_text(gradle_text, encoding="utf-8")
+
+          # Emit an explicit crash marker before the upstream handler exits.
+          crash_handler = Path("app/src/main/java/io/virtualapp/delegate/BaseCrashHandler.java")
+          crash_text = crash_handler.read_text(encoding="utf-8")
+          crash_anchor = '    public void handleUncaughtException(Thread t, Throwable e) {\n'
+          crash_insert = crash_anchor + '        Log.e("MultiSpaceCrash", "Uncaught exception on thread: " + t.getName(), e);\n'
+          if 'Log.e("MultiSpaceCrash"' not in crash_text:
+              if crash_anchor not in crash_text:
+                  raise SystemExit("Could not locate BaseCrashHandler crash hook")
+              crash_text = crash_text.replace(crash_anchor, crash_insert, 1)
+              crash_handler.write_text(crash_text, encoding="utf-8")
+
+          # AppDeath means the virtual process binder died; include its identity
+          # in the app log so it can be correlated with the preceding CodeLoad events.
+          am_file = Path("virtual-core/src/main/java/com/lody/virtual/server/am/VActivityManagerService.kt")
+          am_text = am_file.read_text(encoding="utf-8")
+          death_anchor = '    private fun onProcessDead(record: ProcessRecord) {\n'
+          death_insert = death_anchor + '        Timber.e("MultiSpaceCrash: virtual process died pid=%d process=%s userId=%d", record.pid, record.processName, record.userId)\n'
+          if 'MultiSpaceCrash: virtual process died' not in am_text:
+              if death_anchor not in am_text:
+                  raise SystemExit("Could not locate onProcessDead diagnostic hook")
+              am_text = am_text.replace(death_anchor, death_insert, 1)
+              am_file.write_text(am_text, encoding="utf-8")
+
           # Android 11+ requires package visibility for an app-cloning picker.
           replace_once(
               "app/src/main/AndroidManifest.xml",
