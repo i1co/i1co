@@ -1,4 +1,4 @@
-name: Build Multi Space engine APK
+name: Build Multi Space Android APK
 
 on:
   workflow_dispatch:
@@ -30,20 +30,160 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
 
-      - name: Check out VirtuAndroid with submodules
+      - name: Check out VirtuAndroid virtualization engine
         uses: actions/checkout@v4
         with:
           repository: virtuandroid/VirtuAndroid
-          ref: master
+          ref: 06ca38b925d3d038cdfabee25cce7196ca03e00d
           path: upstream
           submodules: recursive
+
+      - name: Apply Multi Space branding and app limits
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          def replace_once(path, old, new):
+              p = Path(path)
+              s = p.read_text(encoding="utf-8")
+              if old not in s:
+                  raise SystemExit(f"Expected source text not found in {path}: {old[:100]!r}")
+              p.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+          # Give this private build its own Android package identity.
+          replace_once(
+              "app/build.gradle.kts",
+              'applicationId = "io.va.exposed64"',
+              'applicationId = "com.i1co.multispace"'
+          )
+
+          # Android 11+ requires package visibility for an app-cloning picker.
+          replace_once(
+              "app/src/main/AndroidManifest.xml",
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.INTERNET" />\n'
+              '    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />'
+          )
+          replace_once(
+              "app/src/main/AndroidManifest.xml",
+              '        android:debuggable="true"\n',
+              ''
+          )
+          replace_once(
+              "app/src/main/AndroidManifest.xml",
+              'android:icon="@mipmap/ic_launcher"',
+              'android:icon="@drawable/ic_multispace"'
+          )
+
+          # Brand the visible application name and primary flows in Vietnamese.
+          strings_path = Path("app/src/main/res/values/strings.xml")
+          strings = strings_path.read_text(encoding="utf-8")
+          strings = strings.replace("VirtuAndroid", "Multi Space")
+          replacements = {
+              '<string name="app_name">Multi Space</string>':
+                  '<string name="app_name">Multi Space</string>',
+              '<string name="add_app">Add App</string>':
+                  '<string name="add_app">Thêm ứng dụng</string>',
+              '<string name="clone_apps">Clone Apps</string>':
+                  '<string name="clone_apps">Ứng dụng nhân bản</string>',
+              '<string name="preparing">Opening app…</string>':
+                  '<string name="preparing">Đang mở ứng dụng…</string>',
+              '<string name="settings_title">Settings</string>':
+                  '<string name="settings_title">Cài đặt</string>',
+              '<string name="list_app_activity_install">Add to Multi Space</string>':
+                  '<string name="list_app_activity_install">Thêm vào Multi Space</string>',
+              '<string name="install_d" formatted="false">Install (%d)</string>':
+                  '<string name="install_d" formatted="false">Tạo bản sao (%d)</string>',
+              '<string name="welcome">Welcome!</string>':
+                  '<string name="welcome">Chào mừng!</string>',
+              '<string name="why">Why?</string>':
+                  '<string name="why">Tại sao cần cấp quyền?</string>',
+              '<string name="request_later">Request later</string>':
+                  '<string name="request_later">Để sau</string>',
+          }
+          for old, new in replacements.items():
+              strings = strings.replace(old, new)
+          strings = re.sub(
+              r'<string name="welcome_message">.*?</string>',
+              '<string name="welcome_message">Chào mừng bạn đến với Multi Space! '
+              'Trước khi mở ứng dụng trong không gian riêng, hãy xem và cấp các quyền cần thiết.</string>',
+              strings,
+              flags=re.S
+          )
+          strings_path.write_text(strings, encoding="utf-8")
+
+          # Use the I1 navy-blue identity and a clean, original app mark.
+          colors = Path("app/src/main/res/values/colors.xml")
+          color_text = colors.read_text(encoding="utf-8")
+          color_text = color_text.replace('#607191', '#0A3D7A')
+          color_text = color_text.replace('#2A364C', '#062B55')
+          color_text = color_text.replace('#495D92', '#2874C7')
+          colors.write_text(color_text, encoding="utf-8")
+
+          icon = Path("app/src/main/res/drawable/ic_multispace.xml")
+          icon.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#0A3D7A"
+                  android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M22,24h27a5,5 0,0 1,5 5v27a5,5 0,0 1,-5 5h-27a5,5 0,0 1,-5 -5v-27a5,5 0,0 1,5 -5z" />
+              <path android:fillColor="#8FC5FF"
+                  android:pathData="M58,24h27a5,5 0,0 1,5 5v27a5,5 0,0 1,-5 5h-27a5,5 0,0 1,-5 -5v-27a5,5 0,0 1,5 -5z" />
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M22,58h27a5,5 0,0 1,5 5v20a5,5 0,0 1,-5 5h-27a5,5 0,0 1,-5 -5v-20a5,5 0,0 1,5 -5z" />
+              <path android:fillColor="#8FC5FF"
+                  android:pathData="M58,58h27a5,5 0,0 1,5 5v20a5,5 0,0 1,-5 5h-27a5,5 0,0 1,-5 -5v-20a5,5 0,0 1,5 -5z" />
+          </vector>
+          ''', encoding="utf-8")
+
+          # Limit each app to five isolated virtual installations (user spaces).
+          installd = "app/src/main/java/io/virtualapp/sys/Installd.java"
+          replace_once(
+              installd,
+              "                int[] userIds = installedAppInfo.getInstalledUsers();\n",
+              "                int[] userIds = installedAppInfo.getInstalledUsers();\n"
+              "                if (userIds.length >= 5) {\n"
+              '                    throw new IllegalStateException("Bạn đã đạt giới hạn 5 bản sao cho ứng dụng này.");\n'
+              "                }\n"
+          )
+          replace_once(
+              installd,
+              'String nextUserName = "Space " + (nextUserId + 1);',
+              'String nextUserName = "Bản sao " + (nextUserId + 1);'
+          )
+
+          # Show the total number of virtual copies, rather than one too many.
+          repo = "app/src/main/java/io/virtualapp/home/repo/AppRepository.java"
+          replace_once(
+              repo,
+              "info.cloneCount = installedAppInfo.getInstalledUsers().length;",
+              "info.cloneCount = Math.max(0, installedAppInfo.getInstalledUsers().length - 1);"
+          )
+
+          # Make the clone-cap error readable to the user.
+          installer = "app/src/main/java/io/virtualapp/sys/InstallerActivity.java"
+          replace_once(
+              installer,
+              'mProgressText.setText("Install failed: " + msg);',
+              'mProgressText.setText("Không thể tạo bản sao: " + msg);'
+          )
+
+          print("Multi Space customizations applied.")
+          PY
 
       - name: Fix upstream Gradle distribution checksum
         working-directory: upstream
         run: |
           sed -i 's/553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746/a3c4ba4aca8f0075688b9c5b18939fd28e8cb4357c227da5c1d9f38343791439/' gradle/wrapper/gradle-wrapper.properties
 
-      - name: Build debug APK
+      - name: Build Multi Space debug APK
         working-directory: upstream
         run: |
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
@@ -51,10 +191,10 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon app:assembleDebug
 
-      - name: Upload engine evaluation APK
+      - name: Upload Multi Space APK
         uses: actions/upload-artifact@v4
         with:
-          name: virtuandroid-engine-debug-apk
+          name: multi-space-debug-apk
           path: upstream/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
