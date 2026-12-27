@@ -78,6 +78,14 @@ jobs:
               'android:icon="@drawable/ic_multispace"'
           )
 
+          # Set the application label literally in the manifest as well as the
+          # resource table, so a merged library resource cannot rename the app.
+          replace_once(
+              "app/src/main/AndroidManifest.xml",
+              'android:label="@string/app_name"',
+              'android:label="Multi Space"'
+          )
+
           # Restrict the clone picker to messaging and social apps requested for Multi Space.
           repo_file = Path("app/src/main/java/io/virtualapp/home/repo/AppRepository.java")
           repo_text = repo_file.read_text(encoding="utf-8")
@@ -280,8 +288,8 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/multispace-badging.txt
           grep -q "package: name='com.i1co.multispace'" /tmp/multispace-badging.txt
           grep -q "application-label:'Multi Space'" /tmp/multispace-badging.txt
-          if grep -q "application-label:'Launcher3'" /tmp/multispace-badging.txt; then
-            echo "Unexpected Launcher3 app label remains in APK"
+          if grep -E "application-label(:[a-zA-Z-]+)?:'Launcher3'|launchable-activity:.*Launcher3" /tmp/multispace-badging.txt; then
+            echo "Unexpected Launcher3 label remains in APK"
             exit 1
           fi
 
