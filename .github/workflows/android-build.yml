@@ -203,7 +203,7 @@ jobs:
           for permission in sms_permissions:
               permission_name = f'android.permission.{permission}'
               kept_lines = [line for line in core_text.splitlines() if permission_name not in line]
-              core_text = "\\n".join(kept_lines) + "\\n"
+              core_text = "\n".join(kept_lines) + "\n"
           core_manifest.write_text(core_text, encoding="utf-8")
 
           print("Sensitive notification and SMS permission declarations removed.")
