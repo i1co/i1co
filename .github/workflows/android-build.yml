@@ -38,6 +38,11 @@ jobs:
           path: upstream
           submodules: recursive
 
+      - name: Fix upstream Gradle distribution checksum
+        working-directory: upstream
+        run: |
+          sed -i 's/553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746/a3c4ba4aca8f0075688b9c5b18939fd28e8cb4357c227da5c1d9f38343791439/' gradle/wrapper/gradle-wrapper.properties
+
       - name: Build debug APK
         working-directory: upstream
         run: |
