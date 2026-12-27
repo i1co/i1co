@@ -350,19 +350,6 @@ jobs:
             echo "Unexpected Launcher3 label remains in APK"
             exit 1
           fi
-          if unzip -p "$APK" resources.arsc | strings | grep -E '^[[:space:]]*Launcher3
-      - name: Upload Multi Space APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: multi-space-debug-apk
-          path: upstream/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-; then
-            echo "Unexpected Launcher3 resource label remains in APK"
-            exit 1
-          fi
-
       - name: Upload Multi Space APK
         uses: actions/upload-artifact@v4
         with:
