@@ -209,28 +209,24 @@ jobs:
               raise SystemExit("Could not rename embedded Launcher3 app_name resource")
           launcher_strings.write_text(launcher_text, encoding="utf-8")
 
-          # Launcher is merged as a library; its own application label is
-          # derived_app_name, not app_name. Override the manifest label too.
+          # The embedded launcher manifest uses a separate application label.
           launcher_manifest_main = Path("launcher/AndroidManifest.xml")
           launcher_main_text = launcher_manifest_main.read_text(encoding="utf-8")
-          launcher_main_text, label_count = re.subn(
-              r'android:label="@string/derived_app_name"',
-              'android:label="Multi Space"',
-              launcher_main_text,
-              count=1
+          old_launcher_label = 'android:label="@string/derived_app_name"'
+          if old_launcher_label not in launcher_main_text:
+              raise SystemExit("Launcher application label declaration not found")
+          launcher_main_text = launcher_main_text.replace(
+              old_launcher_label, 'android:label="Multi Space"', 1
           )
-          if label_count != 1:
-              raise SystemExit("Could not replace Launcher3 derived application label")
           launcher_manifest_main.write_text(launcher_main_text, encoding="utf-8")
 
-          # Replace remaining exact Launcher3 app-name values in launcher
-          # resource folders, including localized variants.
+          # Replace the launcher app_name in all values folders without
+          # touching ordinary UI strings that mention the Launcher3 project.
           for resource_file in Path("launcher/res").glob("values*/strings.xml"):
               resource_text = resource_file.read_text(encoding="utf-8")
-              resource_text = re.sub(
-                  r'(<string\s+name="app_name"[^>]*>)Launcher3(</string>)',
-                  r'\g<1>Multi Space\g<2>',
-                  resource_text
+              resource_text = resource_text.replace(
+                  '<string name="app_name">Launcher3</string>',
+                  '<string name="app_name">Multi Space</string>'
               )
               resource_file.write_text(resource_text, encoding="utf-8")
 
